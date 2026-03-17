@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LegalDan — סרטון הדגמה</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: #e8ecf3; overflow: hidden; font-family: 'Segoe UI', Arial, sans-serif; }
+
+        #video-container {
+            width: 100vw; height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            position: relative;
+        }
+        #canvas {
+            width: 960px; height: 540px;
+            background: #f5f7fb;
+            border-radius: 12px;
+            position: relative; overflow: hidden;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.15);
+        }
+
+        .scene {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            flex-direction: column;
+            opacity: 0; transition: opacity 0.8s ease;
+            pointer-events: none;
+        }
+        .scene.active { opacity: 1; pointer-events: auto; }
+
+        .navy { color: #1a237e; }
+        .red { color: #c62828; }
+        .gold-bg { background: #dcc864; color: #1a237e; padding: 2px 12px; border-radius: 4px; font-weight: 700; display: inline-block; }
+
+        /* ── Scene 1: Problem ── */
+        #scene1 { background: linear-gradient(135deg, #f0f2f8, #e3e7f0); }
+        .desk { width: 500px; height: 180px; background: #c9a84c; border-radius: 8px 8px 0 0; position: absolute; bottom: 90px; box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        .desk-leg { width: 18px; height: 70px; background: #a68836; position: absolute; bottom: 0; }
+        .desk-leg.left { left: 40px; }
+        .desk-leg.right { right: 40px; }
+        .paper {
+            position: absolute; width: 50px; height: 65px;
+            background: white; border-radius: 3px;
+            box-shadow: 2px 2px 8px rgba(0,0,0,0.1);
+        }
+        .paper::after {
+            content: ''; position: absolute; top: 10px; left: 8px; right: 8px;
+            height: 2px; background: #ddd;
+            box-shadow: 0 8px 0 #ddd, 0 16px 0 #ddd, 0 24px 0 #ddd;
+        }
+        @keyframes paperFly {
+            0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+            50% { transform: translate(var(--tx), -100px) rotate(var(--rot)); opacity: 0.7; }
+            100% { transform: translate(var(--tx2), -180px) rotate(var(--rot2)); opacity: 0; }
+        }
+        .flying { animation: paperFly 2.5s ease-in-out infinite; }
+        .stress-icon { position: absolute; top: 70px; font-size: 3rem; animation: pulse 1s ease-in-out infinite alternate; }
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.15); } }
+        .scene1-text { position: absolute; bottom: 25px; color: #1a237e; font-size: 1.4rem; font-weight: 700; text-align: center; }
+        .scene1-text .red { font-weight: 800; }
+
+        .play-overlay {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 80px; height: 80px; background: rgba(26,35,126,0.85);
+            border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; z-index: 50; transition: all 0.3s;
+            box-shadow: 0 4px 20px rgba(26,35,126,0.3);
+        }
+        .play-overlay:hover { transform: translate(-50%, -50%) scale(1.1); background: rgba(26,35,126,0.95); }
+        .play-overlay::after {
+            content: ''; width: 0; height: 0;
+            border-top: 18px solid transparent; border-bottom: 18px solid transparent;
+            border-right: 28px solid white; margin-right: 4px;
+        }
+        .play-overlay.hidden { opacity: 0; pointer-events: none; }
+
+        /* ── Scene 2: Solution ── */
+        #scene2 { background: linear-gradient(135deg, #f5f7fb, #eaecf5); }
+        .logo-reveal {
+            font-size: 4.5rem; font-weight: 800; color: #1a237e;
+            text-shadow: 0 2px 10px rgba(26,35,126,0.15);
+            animation: logoAppear 1.5s ease-out forwards;
+        }
+        @keyframes logoAppear { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .tagline { color: #1a237e; font-size: 1.5rem; margin-top: 1rem; opacity: 0; animation: fadeUp 1s ease-out 0.8s forwards; }
+        @keyframes fadeUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* ── Scene 3: App Demo + Result ── */
+        #scene3 { background: #f0f2f5; }
+        .app-window {
+            width: 820px; height: 460px; background: white;
+            border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,0.1);
+            overflow: hidden; position: relative;
+        }
+        .app-titlebar { height: 32px; background: #1a237e; display: flex; align-items: center; padding: 0 12px; justify-content: space-between; }
+        .app-titlebar span { color: #dcc864; font-size: 0.85rem; font-weight: 700; }
+        .window-dots { display: flex; gap: 6px; }
+        .window-dots div { width: 10px; height: 10px; border-radius: 50%; }
+        .dot-red { background: #ff5f57; } .dot-yellow { background: #ffbd2e; } .dot-green { background: #28c840; }
+
+        .app-body { display: flex; height: calc(100% - 32px); }
+        .app-left { flex: 1; padding: 12px; direction: rtl; border-left: 1px solid #eee; overflow: hidden; }
+        .app-right { width: 320px; padding: 12px; background: #fafbfd; overflow: hidden; }
+
+        .app-header { font-size: 1rem; font-weight: 700; color: #1a237e; text-align: right; margin-bottom: 8px; }
+
+        .mini-appendix { display: flex; justify-content: space-between; padding: 5px 8px; border-bottom: 1px solid #eee; font-size: 0.75rem; color: #333; direction: rtl; }
+        .mini-appendix .num { color: #1a237e; font-weight: 700; }
+
+        .result-preview { text-align: center; }
+        .result-page {
+            width: 180px; height: 250px; background: white;
+            border: 1px solid #ccc; border-radius: 4px; margin: 5px auto;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.08);
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-start; padding: 12px 10px;
+            opacity: 0; transform: translateY(20px);
+            transition: all 0.6s ease;
+        }
+        .result-page.show { opacity: 1; transform: translateY(0); }
+        .result-page .page-title { font-size: 0.9rem; font-weight: 700; color: #1a237e; margin-bottom: 8px; }
+        .result-page .toc-line { width: 80%; display: flex; justify-content: space-between; font-size: 0.6rem; color: #555; padding: 3px 0; border-bottom: 1px dotted #ccc; }
+        .result-page .sep-label { font-size: 1.1rem; font-weight: 700; color: #1a237e; margin-top: 20px; }
+        .result-page .sep-desc { font-size: 0.7rem; color: #666; margin-top: 5px; }
+        .result-page .page-num { position: absolute; bottom: 5px; left: 10px; font-size: 0.65rem; color: #999; }
+
+        .page-switcher { display: flex; gap: 5px; justify-content: center; margin-top: 8px; }
+        .page-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; cursor: pointer; transition: background 0.3s; }
+        .page-dot.active { background: #1a237e; }
+
+        .gen-progress {
+            position: absolute; bottom: 10px; left: 12px; right: 12px;
+            height: 18px; background: #e8ecf1; border-radius: 9px; overflow: hidden;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .gen-progress.show { opacity: 1; }
+        .gen-progress-bar { height: 100%; background: linear-gradient(90deg, #1a237e, #3949ab); border-radius: 9px; width: 0%; transition: width 2s ease-in-out; }
+        .gen-label { position: absolute; bottom: 32px; left: 12px; font-size: 0.75rem; color: #1a237e; font-weight: 700; opacity: 0; transition: opacity 0.3s; }
+        .gen-label.show { opacity: 1; }
+
+        /* ── Scene 4: PDF Tools ── */
+        #scene4 { background: linear-gradient(135deg, #eef0f8, #e3e6f2); }
+        .scene4-title { color: #1a237e; font-size: 2rem; font-weight: 700; margin-bottom: 30px; text-align: center; }
+        .tools-showcase { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; max-width: 700px; }
+        .tool-demo {
+            width: 120px; height: 120px; background: white;
+            border-radius: 12px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 8px;
+            border: 2px solid #e0e3ec; box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+            opacity: 0; transform: scale(0.8); transition: all 0.5s ease;
+        }
+        .tool-demo.show { opacity: 1; transform: scale(1); }
+        .tool-demo .icon { font-size: 2.2rem; }
+        .tool-demo .label { color: #1a237e; font-size: 0.85rem; font-weight: 700; }
+
+        /* ── Scene 5: Word to PDF ── */
+        #scene5 { background: linear-gradient(135deg, #eef2f9, #e0e6f3); }
+        .conversion-demo { display: flex; align-items: center; gap: 40px; }
+        .big-file {
+            width: 120px; height: 150px; border-radius: 8px;
+            display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 8px; font-weight: 700;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+        }
+        .big-file.word-file { background: #e3f2fd; color: #1565c0; border: 2px solid #90caf9; }
+        .big-file.pdf-file { background: #ffebee; color: #c62828; border: 2px solid #ef9a9a; }
+        .big-file .ext { font-size: 1.8rem; }
+        .big-file .name { font-size: 0.65rem; opacity: 0.8; }
+        .arrow-anim { font-size: 3rem; color: #1a237e; animation: arrowMove 1.5s ease-in-out infinite; }
+        @keyframes arrowMove { 0%, 100% { transform: translateX(0); opacity: 0.4; } 50% { transform: translateX(-15px); opacity: 1; } }
+
+        /* ── Scene 6: Security ── */
+        #scene6 { background: linear-gradient(135deg, #eef5ee, #e0ece0); }
+        .shield svg { width: 100px; height: 120px; }
+        .security-items { display: flex; gap: 20px; margin-top: 25px; flex-wrap: wrap; justify-content: center; }
+        .sec-item {
+            display: flex; align-items: center; gap: 8px;
+            background: white; padding: 10px 20px; border-radius: 50px;
+            color: #1a237e; font-size: 0.95rem; font-weight: 600;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+            border: 1px solid #e0e3ec;
+            opacity: 0; transform: translateY(20px); transition: all 0.5s ease;
+        }
+        .sec-item.show { opacity: 1; transform: translateY(0); }
+        .sec-item .check { color: #2e7d32; font-size: 1.2rem; font-weight: 700; }
+        .sec-item .cross { color: #c62828; font-size: 1.2rem; font-weight: 700; }
+
+        /* ── Scene 7: CTA ── */
+        #scene7 { background: linear-gradient(135deg, #f5f7fb, #eaecf5); }
+        .final-logo {
+            font-size: 5rem; font-weight: 800; color: #1a237e;
+            text-shadow: 0 4px 15px rgba(26,35,126,0.15);
+            animation: finalGlow 2s ease-in-out infinite alternate;
+        }
+        @keyframes finalGlow { from { text-shadow: 0 2px 10px rgba(26,35,126,0.1); } to { text-shadow: 0 4px 30px rgba(26,35,126,0.25); } }
+        .final-tagline { color: #1a237e; font-size: 1.8rem; margin-top: 15px; display: flex; gap: 12px; align-items: center; }
+        .final-price { color: #555; font-size: 1.1rem; margin-top: 25px; }
+        .final-cta {
+            margin-top: 25px; padding: 15px 50px; background: #1a237e;
+            color: white; border: none; border-radius: 50px;
+            font-size: 1.3rem; font-weight: 700; cursor: pointer;
+            animation: ctaPulse 2s ease-in-out infinite;
+        }
+        @keyframes ctaPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); box-shadow: 0 0 30px rgba(26,35,126,0.3); } }
+
+        /* ── Controls ── */
+        #controls { position: fixed; bottom: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; z-index: 100; }
+        .ctrl-btn {
+            padding: 8px 22px; border: 2px solid #1a237e; background: white;
+            color: #1a237e; border-radius: 8px; font-size: 0.95rem; cursor: pointer;
+            transition: all 0.2s; font-family: 'Segoe UI', sans-serif; font-weight: 600;
+        }
+        .ctrl-btn:hover { background: #1a237e; color: white; }
+        .ctrl-btn.play { background: #1a237e; color: white; }
+
+        #scene-indicator { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; z-index: 100; }
+        .indicator-dot { width: 10px; height: 10px; border-radius: 50%; background: #c5c9d6; transition: all 0.3s; }
+        .indicator-dot.active { background: #1a237e; transform: scale(1.3); }
+
+        #subtitle {
+            position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+            background: rgba(26,35,126,0.9); color: white; padding: 7px 22px;
+            border-radius: 8px; font-size: 0.95rem; text-align: center;
+            max-width: 85%; opacity: 0; transition: opacity 0.5s; direction: rtl;
+        }
+        #subtitle.show { opacity: 1; }
+    </style>
+</head>
+<body>
+
+<div id="video-container">
+    <div id="canvas">
+
+        <!-- Scene 1: Problem -->
+        <div class="scene active" id="scene1">
+            <div class="stress-icon" style="left: 420px;">&#128553;</div>
+            <div class="desk"><div class="desk-leg left"></div><div class="desk-leg right"></div></div>
+            <div class="paper flying" style="top: 180px; right: 250px; --tx: -80px; --rot: 25deg; --tx2: -120px; --rot2: 45deg;"></div>
+            <div class="paper flying" style="top: 160px; right: 350px; --tx: 60px; --rot: -20deg; --tx2: 100px; --rot2: -40deg; animation-delay: 0.4s;"></div>
+            <div class="paper flying" style="top: 200px; right: 450px; --tx: -40px; --rot: 15deg; --tx2: -80px; --rot2: 35deg; animation-delay: 0.8s;"></div>
+            <div class="paper flying" style="top: 170px; right: 550px; --tx: 50px; --rot: -30deg; --tx2: 90px; --rot2: -50deg; animation-delay: 1.2s;"></div>
+            <div class="paper" style="top: 195px; right: 300px; transform: rotate(5deg);"></div>
+            <div class="paper" style="top: 190px; right: 400px; transform: rotate(-8deg);"></div>
+            <div class="scene1-text"><span class="red">זמן יקר מתבזבז ללא הצדקה</span> על הכנת תיקי מוצגים</div>
+        </div>
+
+        <!-- Scene 2: Solution -->
+        <div class="scene" id="scene2">
+            <div class="logo-reveal">LegalDan</div>
+            <div class="tagline">הופך את הכנת תיקי המוצגים לעניין <span class="gold-bg">פשוט</span> ו<span class="gold-bg">קל</span></div>
+        </div>
+
+        <!-- Scene 3: App Demo + Result Preview -->
+        <div class="scene" id="scene3">
+            <div class="app-window">
+                <div class="app-titlebar">
+                    <span>LegalDan v3.0.0</span>
+                    <div class="window-dots"><div class="dot-red"></div><div class="dot-yellow"></div><div class="dot-green"></div></div>
+                </div>
+                <div class="app-body">
+                    <!-- Left: App interface -->
+                    <div class="app-left">
+                        <div class="app-header">עריכת תיק מוצגים משפטי</div>
+                        <div style="font-size: 0.8rem; color: #333; text-align: right; margin-bottom: 5px;"><strong>:מסמך ראשי</strong> <span style="background: #f0f0f0; padding: 2px 8px; border-radius: 3px; margin-right: 5px;" id="s3-main"></span></div>
+
+                        <div style="font-size: 0.75rem; color: #1a237e; font-weight: 700; margin: 8px 0 4px; text-align: right;">נספחים</div>
+                        <div id="s3-appendices"></div>
+
+                        <div class="gen-label" id="s3-gen-label">...יוצר חוברת מאוחדת</div>
+                        <div class="gen-progress" id="s3-progress"><div class="gen-progress-bar" id="s3-progress-bar"></div></div>
+                    </div>
+
+                    <!-- Right: Result preview -->
+                    <div class="app-right" style="width: 350px;">
+                        <div class="result-preview">
+                            <div style="font-size: 0.9rem; color: #c62828; font-weight: 700; margin-bottom: 8px;">&#10148; התוצאה הסופית</div>
+
+                            <!-- TOC Page -->
+                            <div class="result-page" id="result-toc" style="position: relative; width: 220px; height: 300px;">
+                                <div style="width: 70%; height: 2px; background: #1a237e; margin: 0 auto 8px;"></div>
+                                <div class="page-title" style="font-size: 1.1rem;">תוכן עניינים</div>
+                                <div style="width: 70%; height: 1px; background: #1a237e; margin: 6px auto 10px;"></div>
+                                <div class="toc-line" style="font-size: 0.72rem; padding: 4px 0;"><span style="color: #1a237e; font-weight: 700;">3</span><span>נספח א — תעודת זהות</span></div>
+                                <div class="toc-line" style="font-size: 0.72rem; padding: 4px 0;"><span style="color: #1a237e; font-weight: 700;">5</span><span>נספח ב — חוזה שכירות</span></div>
+                                <div class="toc-line" style="font-size: 0.72rem; padding: 4px 0;"><span style="color: #1a237e; font-weight: 700;">13</span><span>נספח ג — חוות דעת מומחה</span></div>
+                                <div class="toc-line" style="font-size: 0.72rem; padding: 4px 0;"><span style="color: #1a237e; font-weight: 700;">25</span><span>נספח ד — תכתובת מיילים</span></div>
+                                <div class="toc-line" style="font-size: 0.72rem; padding: 4px 0;"><span style="color: #1a237e; font-weight: 700;">30</span><span>נספח ה — צילומים</span></div>
+                                <div style="position: absolute; bottom: 8px; left: 12px; font-size: 0.7rem; color: #1a237e; font-weight: 700;">2</div>
+                                <div style="position: absolute; bottom: 8px; right: 12px; font-size: 0.55rem; color: #999;">LegalDan</div>
+                            </div>
+
+                            <!-- Separator Page -->
+                            <div class="result-page" id="result-sep" style="position: relative; width: 220px; height: 300px; display: none;">
+                                <div style="margin-top: 40px;"></div>
+                                <div style="width: 55%; height: 3px; background: #1a237e; margin: 10px auto;"></div>
+                                <div class="sep-label" style="font-size: 1.4rem; margin-top: 15px;">נספח א</div>
+                                <div class="sep-desc" style="font-size: 0.85rem; margin-top: 8px;">תעודת זהות</div>
+                                <div style="font-size: 0.7rem; color: #999; margin-top: 12px;">בעמוד 3</div>
+                                <div style="width: 55%; height: 3px; background: #1a237e; margin: 20px auto;"></div>
+                                <div style="position: absolute; bottom: 8px; left: 12px; font-size: 0.7rem; color: #1a237e; font-weight: 700;">3</div>
+                            </div>
+
+                            <div class="page-switcher" id="page-switcher" style="margin-top: 10px;">
+                                <div class="page-dot active" onclick="showResultPage(0)"></div>
+                                <div class="page-dot" onclick="showResultPage(1)"></div>
+                            </div>
+                            <div style="font-size: 0.7rem; color: #888; margin-top: 5px;" id="page-label">תוכן עניינים</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Scene 4: PDF Tools (reversed: PDF to Word order) -->
+        <div class="scene" id="scene4">
+            <div class="scene4-title">PDF כלי — <span class="gold-bg">פשוט</span> ו<span class="gold-bg">קל</span></div>
+            <div class="tools-showcase">
+                <div class="tool-demo" data-delay="0"><div class="icon">&#128196;</div><div class="label">WORD</div></div>
+                <div class="tool-demo" data-delay="200"><div class="icon">&#128260;</div><div class="label">סיבוב</div></div>
+                <div class="tool-demo" data-delay="400"><div class="icon">&#9986;</div><div class="label">פיצול</div></div>
+                <div class="tool-demo" data-delay="600"><div class="icon">&#128279;</div><div class="label">איחוד</div></div>
+                <div class="tool-demo" data-delay="800"><div class="icon">&#128167;</div><div class="label">סימן מים</div></div>
+                <div class="tool-demo" data-delay="1000"><div class="icon">&#128274;</div><div class="label">הצפנה</div></div>
+            </div>
+        </div>
+
+        <!-- Scene 5: Word to PDF -->
+        <div class="scene" id="scene5">
+            <div style="color: #1a237e; font-size: 1.8rem; font-weight: 700; margin-bottom: 30px;">Word המרת מסמכי</div>
+            <div class="conversion-demo">
+                <div class="big-file pdf-file"><div class="ext">PDF</div><div class="name">מוכן לחוברת</div></div>
+                <div class="arrow-anim">&rarr;</div>
+                <div class="big-file word-file"><div class="ext">W</div><div class="name">כתב_תביעה.docx</div></div>
+            </div>
+            <div style="color: #1a237e; font-size: 1.2rem; margin-top: 30px; font-weight: 600;">המרה אוטומטית, שקופה ומיידית</div>
+        </div>
+
+        <!-- Scene 6: Security -->
+        <div class="scene" id="scene6">
+            <div class="shield">
+                <svg viewBox="0 0 100 120"><path d="M50 5 L95 25 L95 60 Q95 100 50 115 Q5 100 5 60 L5 25 Z" fill="#e8f5e9" stroke="#2e7d32" stroke-width="3"/><text x="50" y="70" text-anchor="middle" fill="#1a237e" font-size="30" font-weight="bold">&#128274;</text></svg>
+            </div>
+            <div style="color: #1a237e; font-size: 1.8rem; font-weight: 700;">מקומי. מאובטח. פרטי.</div>
+            <div class="security-items">
+                <div class="sec-item" data-delay="0"><span class="cross">&#10007;</span> ללא אינטרנט</div>
+                <div class="sec-item" data-delay="300"><span class="cross">&#10007;</span> ללא ענן</div>
+                <div class="sec-item" data-delay="600"><span class="cross">&#10007;</span> ללא AI</div>
+                <div class="sec-item" data-delay="900"><span class="check">&#10003;</span> מקומי בלבד</div>
+            </div>
+        </div>
+
+        <!-- Scene 7: CTA -->
+        <div class="scene" id="scene7">
+            <div class="final-logo">LegalDan</div>
+            <div class="final-tagline">
+                <span class="gold-bg">פשוט</span>
+                <span class="navy">.</span>
+                <span class="gold-bg">קל</span>
+                <span class="navy">.</span>
+                <span class="navy">מקצועי</span>
+            </div>
+            <div class="final-price">&#8362;200 לשנה | &#8362;500 רכישה חד-פעמית | + מע"מ כדין</div>
+            <button class="final-cta">הורד עכשיו</button>
+        </div>
+
+        <div id="subtitle"></div>
+        <div class="play-overlay" id="playOverlay" onclick="startFromOverlay()"></div>
+    </div>
+
+    <div id="scene-indicator">
+        <div class="indicator-dot active"></div><div class="indicator-dot"></div><div class="indicator-dot"></div>
+        <div class="indicator-dot"></div><div class="indicator-dot"></div><div class="indicator-dot"></div><div class="indicator-dot"></div>
+    </div>
+</div>
+
+<div id="controls">
+    <button class="ctrl-btn" onclick="prevScene()">&rarr; הקודם</button>
+    <button class="ctrl-btn play" id="playBtn" onclick="toggleAutoPlay()">&#9654; הפעל</button>
+    <button class="ctrl-btn" onclick="nextScene()">הבא &larr;</button>
+</div>
+
+<script>
+    const scenes = document.querySelectorAll('.scene');
+    const dots = document.querySelectorAll('.indicator-dot');
+    const subtitleEl = document.getElementById('subtitle');
+    let currentScene = 0, autoPlayTimer = null, isAutoPlaying = false;
+
+    const subtitles = [
+        'זמן יקר מתבזבז ללא הצדקה על הכנת תיקי מוצגים... יש דרך טובה יותר',
+        'LegalDan — פשוט וקל',
+        'בלחיצה אחת — חוברת מוצגים מקצועית עם תוכן עניינים ודפי נספחים',
+        'PDF כלי — כל מה שצריך, פשוט וקל',
+        'קבצי Word מצטרפים לחוברת באופן אוטומטי',
+        'המידע שלכם נשאר אצלכם. פרטיות מוחלטת',
+        'LegalDan — פשוט. קל. מקצועי. הורידו עכשיו!',
+    ];
+    const sceneDurations = [5000, 5000, 13000, 6000, 5000, 6000, 7000];
+
+    function showScene(index) {
+        scenes.forEach(s => s.classList.remove('active'));
+        dots.forEach(d => d.classList.remove('active'));
+        scenes[index].classList.add('active');
+        dots[index].classList.add('active');
+        currentScene = index;
+        subtitleEl.textContent = subtitles[index];
+        subtitleEl.classList.add('show');
+        if (index === 2) animateScene3();
+        if (index === 3) animateScene4();
+        if (index === 5) animateScene6();
+    }
+
+    function nextScene() { showScene((currentScene + 1) % scenes.length); }
+    function prevScene() { showScene((currentScene - 1 + scenes.length) % scenes.length); }
+
+    function toggleAutoPlay() {
+        const btn = document.getElementById('playBtn');
+        if (isAutoPlaying) { clearTimeout(autoPlayTimer); isAutoPlaying = false; btn.innerHTML = '&#9654; הפעל'; }
+        else { isAutoPlaying = true; btn.innerHTML = '&#9724; עצור'; autoAdvance(); }
+    }
+
+    function autoAdvance() {
+        if (!isAutoPlaying) return;
+        autoPlayTimer = setTimeout(() => {
+            if (currentScene < scenes.length - 1) { nextScene(); autoAdvance(); }
+            else {
+                showScene(0);
+                isAutoPlaying = false;
+                document.getElementById('playBtn').innerHTML = '&#9654; הפעל';
+                document.getElementById('playOverlay').classList.remove('hidden');
+            }
+        }, sceneDurations[currentScene]);
+    }
+
+    // Scene 3 animation
+    let resultPageIndex = 0;
+    function showResultPage(idx) {
+        const toc = document.getElementById('result-toc');
+        const sep = document.getElementById('result-sep');
+        const pageDots = document.querySelectorAll('.page-dot');
+        toc.style.display = idx === 0 ? 'flex' : 'none';
+        sep.style.display = idx === 1 ? 'flex' : 'none';
+        pageDots.forEach((d, i) => d.classList.toggle('active', i === idx));
+        resultPageIndex = idx;
+    }
+
+    function animateScene3() {
+        const mainDoc = document.getElementById('s3-main');
+        const appendices = document.getElementById('s3-appendices');
+        const progress = document.getElementById('s3-progress');
+        const progressBar = document.getElementById('s3-progress-bar');
+        const genLabel = document.getElementById('s3-gen-label');
+        const resultToc = document.getElementById('result-toc');
+        const resultSep = document.getElementById('result-sep');
+
+        mainDoc.textContent = '';
+        appendices.innerHTML = '';
+        progress.classList.remove('show');
+        genLabel.classList.remove('show');
+        progressBar.style.width = '0%';
+        resultToc.classList.remove('show');
+        resultSep.classList.remove('show');
+        showResultPage(0);
+
+        setTimeout(() => { mainDoc.textContent = 'כתב_תביעה.pdf'; }, 600);
+
+        const apps = [
+            { num: 'א', desc: 'תעודת זהות', file: 'ת.ז.pdf', pages: '2' },
+            { num: 'ב', desc: 'חוזה שכירות', file: 'חוזה.pdf', pages: '8' },
+            { num: 'ג', desc: 'חוות דעת מומחה', file: 'חוו"ד.docx', pages: '12' },
+            { num: 'ד', desc: 'תכתובת מיילים', file: 'מיילים.pdf', pages: '5' },
+        ];
+        apps.forEach((a, i) => {
+            setTimeout(() => {
+                const div = document.createElement('div');
+                div.className = 'mini-appendix';
+                div.style.opacity = '0'; div.style.transition = 'opacity 0.4s';
+                div.innerHTML = `<span>${a.pages}</span><span>${a.file}</span><span>${a.desc}</span><span class="num">${a.num}</span>`;
+                appendices.appendChild(div);
+                setTimeout(() => { div.style.opacity = '1'; }, 50);
+            }, 1200 + i * 500);
+        });
+
+        setTimeout(() => {
+            genLabel.classList.add('show');
+            progress.classList.add('show');
+            progressBar.style.width = '100%';
+        }, 4500);
+
+        // Show TOC first — keep it visible longer
+        setTimeout(() => {
+            resultToc.classList.add('show');
+            document.getElementById('page-label').textContent = 'תוכן עניינים';
+        }, 5500);
+        // Switch to separator page
+        setTimeout(() => {
+            showResultPage(1);
+            resultSep.classList.add('show');
+            document.getElementById('page-label').textContent = 'דף נספח';
+        }, 9000);
+        // Back to TOC
+        setTimeout(() => {
+            showResultPage(0);
+            document.getElementById('page-label').textContent = 'תוכן עניינים';
+        }, 11500);
+    }
+
+    function animateScene4() {
+        const tools = document.querySelectorAll('#scene4 .tool-demo');
+        tools.forEach(t => t.classList.remove('show'));
+        tools.forEach((t, i) => { setTimeout(() => t.classList.add('show'), 200 + i * 250); });
+    }
+
+    function animateScene6() {
+        const items = document.querySelectorAll('#scene6 .sec-item');
+        items.forEach(t => t.classList.remove('show'));
+        items.forEach((item, i) => { setTimeout(() => item.classList.add('show'), 400 + i * 400); });
+    }
+
+    document.addEventListener('keydown', e => {
+        if (e.key === 'ArrowLeft') nextScene();
+        if (e.key === 'ArrowRight') prevScene();
+        if (e.key === ' ') { e.preventDefault(); toggleAutoPlay(); }
+    });
+
+    function startFromOverlay() {
+        document.getElementById('playOverlay').classList.add('hidden');
+        if (!isAutoPlaying) toggleAutoPlay();
+    }
+
+    showScene(0);
+</script>
+
+</body>
+</html>
